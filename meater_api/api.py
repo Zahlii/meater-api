@@ -1,18 +1,30 @@
 import json
 import logging
 import uuid
-from functools import lru_cache
 from pathlib import Path
-from typing import List
 
 import requests
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from meater_api.meater_model import Cook
 from meater_api.meater_model_public import Device
 
+logger = logging.getLogger(__name__)
+
+
+class MeaterSettings(BaseSettings):
+    """MEATER Cloud account login, read from the environment or `.env` in the working directory."""
+
+    model_config = SettingsConfigDict(env_prefix="MEATER_", env_file=".env")
+
+    email: str
+    """`MEATER_EMAIL`: e-mail of the MEATER account."""
+    password: str
+    """`MEATER_PASSWORD`: password of the MEATER account."""
+
 
 class MEATERAPI:
-    def __init__(self, email: str, password: str, device_id: str = None):
+    def __init__(self, email: str, password: str, device_id: str | None = None):
         self._email = email
         self._password = password
 
@@ -27,12 +39,10 @@ class MEATERAPI:
         self._app_build = "12305"
 
         self._sess.headers.update(
-            {
-                "User-Agent": f"MEATER/{self._app_build} CFNetwork/1568.300.101 Darwin/24.2.0"
-            }
+            {"User-Agent": f"MEATER/{self._app_build} CFNetwork/1568.300.101 Darwin/24.2.0"}
         )
-        self._sess.hooks = {"response": lambda r, *args, **kwargs: self._raise(r)}
-        self._sess_v1.hooks = {"response": lambda r, *args, **kwargs: self._raise(r)}
+        self._sess.hooks["response"].append(self._raise)
+        self._sess_v1.hooks["response"].append(self._raise)
 
         self._device_id = device_id
         self._token = self._token_v1 = None
@@ -41,7 +51,7 @@ class MEATERAPI:
 
         if self._device_id is None:
             self._device_id = str(uuid.uuid4()).upper()
-            logging.info("Using device id %s", self._device_id)
+            logger.info("Using device id %s", self._device_id)
 
         self.login()
         self.login_v1()
@@ -57,7 +67,7 @@ class MEATERAPI:
                 f,
                 indent=4,
             )
-            logging.info("Saved config for device %s", self._device_id)
+            logger.info("Saved config for device %s", self._device_id)
 
     def load_config(self):
         if self._config_path.exists():
@@ -66,41 +76,27 @@ class MEATERAPI:
                 self._token = config["token"]
                 self._token_v1 = config["token_v1"]
                 self._device_id = config["device_id"]
-                logging.info("Loaded config for device %s", self._device_id)
+                logger.info("Loaded config for device %s", self._device_id)
                 self.set_token(self._token)
-                self.set_token(self._token_v1)
+                self.set_token_v1(self._token_v1)
 
     def set_token(self, token: str):
-        self._sess.headers.update(
-            {
-                "Authorization": f"Bearer {token}",
-            }
-        )
+        self._token = token
+        self._sess.headers["Authorization"] = f"Bearer {token}"
 
     def set_token_v1(self, token: str):
-        self._sess_v1.headers.update(
-            {
-                "Authorization": f"Bearer {token}",
-            }
-        )
+        self._token_v1 = token
+        self._sess_v1.headers["Authorization"] = f"Bearer {token}"
 
     @staticmethod
-    def _raise(res: requests.Response):
-        try:
-            logging.info(
-                "%s %s [%d]", res.request.method, res.request.url, res.status_code
-            )
-            res.raise_for_status()
+    def _raise(res: requests.Response, *_args, **_kwargs):
+        logger.info("%s %s [%d]", res.request.method, res.request.url, res.status_code)
+        res.raise_for_status()
 
-            return res
-        except requests.HTTPError as e:
-            logging.error("Invalid response from Meater API: %s\n%s", e, res.content)
-
-    @lru_cache(maxsize=1)
     def login_v1(self):
         if self._token_v1 is not None:
             return
-        logging.info("Attempting login public API")
+        logger.info("Attempting login public API")
         res = self._sess_v1.post(
             self._base_v1 + "/v1/login",
             json={"email": self._email, "password": self._password},
@@ -108,12 +104,11 @@ class MEATERAPI:
         self.set_token_v1(res["data"]["token"])
         self.save_config()
 
-    @lru_cache(maxsize=1)
     def login(self):
         if self._token is not None:
             return
 
-        logging.info("Attempting login as device %s", self._device_id)
+        logger.info("Attempting login as device %s", self._device_id)
 
         res = self._sess.post(
             self._base + "/login",
@@ -136,12 +131,26 @@ class MEATERAPI:
         self.set_token(res["accessToken"])
         self.save_config()
 
-    def get_cooks(self) -> List[Cook]:
-        data = self._sess.get(self._base + "/v2/cooks").json()["data"]
-        return [Cook.model_validate(c) for c in data]
+    def get_cooks(self) -> list[Cook]:
+        cooks = []
+        page = 1
+        while True:
+            res = self._sess.get(self._base + "/v2/cooks", params={"page": page}).json()
+            cooks += [Cook.model_validate(c) for c in res["data"]]
+            if not res["meta"]["pagination"]["hasMore"]:
+                return cooks
+            page += 1
 
-    def get_live_devices(self) -> List[Device]:
-        data = self._sess_v1.get(self._base_v1 + "/v1/devices").json()["data"][
-            "devices"
-        ]
-        return [Device.model_validate(c) for c in data]
+    def get_live_devices(self) -> list[Device]:
+        url = self._base_v1 + "/v1/devices"
+        try:
+            res = self._sess_v1.get(url)
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code != 401:
+                raise
+            # The token from config.json expires; the public API then answers 401.
+            logger.warning("Public API rejected the token, logging in again")
+            self._token_v1 = None
+            self.login_v1()
+            res = self._sess_v1.get(url)
+        return [Device.model_validate(c) for c in res.json()["data"]["devices"]]

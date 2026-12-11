@@ -1,23 +1,52 @@
-[tool.poetry]
+[project]
 name = "meater-api"
 version = "0.1.0"
-description = ""
-authors = ["Zahlii"]
+description = "MEATER Cloud client and a cook-time forecasting app"
+authors = [{ name = "Zahlii" }]
 readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "requests>=2.32.3",
+    "pydantic>=2.10.3",
+    "pydantic-settings>=2.7.0",
+    "matplotlib>=3.10.0",
+    "pandas>=2.2.3",
+    "numpy>=2.0",
+    "scipy>=1.14.1",
+    "fastapi>=0.167.0",
+    "uvicorn>=0.56.0",
+    "cachetools>=8.0.5",
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-requests = "^2.32.3"
-pydantic = "^2.10.3"
-matplotlib = "^3.10.0"
-pandas = "^2.2.3"
+[dependency-groups]
+dev = [
+    "ruff>=0.14",
+    "ty>=0.0.1a20",
+    "types-cachetools>=7.0.0.20260713",
+]
+analysis = ["scikit-learn>=1.6.0", "darts>=0.31.0"]
 
+[tool.uv]
+package = false
 
-[tool.poetry.group.analysis.dependencies]
-scipy = "^1.14.1"
-scikit-learn = "^1.6.0"
-darts = "^0.31.0"
+[tool.ruff]
+target-version = "py312"
+line-length = 100
 
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "UP", "B", "C4", "SIM", "RUF", "LOG", "G", "TC", "PTH", "N",
+    # Size rules: the gate's only signal of an overlong function.
+    "C901", "PLR0912", "PLR0913", "PLR0915",
+]
+
+# Physics symbols in comments and docstrings.
+allowed-confusables = ["×", "α", "ρ"]
+
+[tool.ruff.lint.per-file-ignores]
+# Field names mirror the MEATER Cloud's JSON keys, and the computed Cook.startedAt follows them.
+"meater_api/meater_model*.py" = ["N802", "N815"]
+
+[tool.ruff.lint.flake8-type-checking]
+# Pydantic resolves field types at runtime, so their imports must stay outside TYPE_CHECKING.
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]

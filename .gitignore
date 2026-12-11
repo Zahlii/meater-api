@@ -111,3 +111,7 @@ crashlytics-build.properties
 fabric.properties
 .idea/httpRequests
 .idea/caches/build_file_checksums.ser
+
+# Personal cook data: probe logs of log.py and older exports.
+live/
+data_*.csv

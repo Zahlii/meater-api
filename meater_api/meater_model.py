@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timedelta
 from enum import IntEnum
 from pathlib import Path
-from typing import List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
 import pandas as pd
 from pydantic import BaseModel, computed_field
@@ -37,11 +37,11 @@ class CookState(IntEnum):
 
 
 class Setup(BaseModel):
-    sequenceNumber: Optional[int]
+    sequenceNumber: int | None
     state: CookState
     name: str
     targetInternalTemperature: int  # C * 32
-    alarms: List[Alarm]
+    alarms: list[Alarm]
     cookID: str
     cutID: int
     presetID: int
@@ -52,12 +52,12 @@ class Setup(BaseModel):
     @computed_field
     @property
     def cut(self) -> "Cut":
-        return cuts.get(self.cutID)
+        return cuts[self.cutID]
 
     @computed_field
     @property
     def preset(self) -> "TemperatureRange":
-        return presets.get(self.presetID)
+        return presets[self.presetID]
 
 
 class HistoryValue(BaseModel):
@@ -68,7 +68,7 @@ class HistoryValue(BaseModel):
 class History(BaseModel):
     interval: int
     startTime: int
-    values: List[HistoryValue]
+    values: list[HistoryValue]
 
 
 class MasterType(IntEnum):
@@ -141,7 +141,8 @@ class Raw(BaseModel):
     sendingDeviceCloudID: str
 
 
-def temp(x: int | pd.DataFrame) -> float | pd.DataFrame:
+def temp(x: int) -> float:
+    """°C from a MEATER Cloud temperature, which is sent as °C × 32."""
     return x / 32
 
 
@@ -175,12 +176,10 @@ class Cut(BaseModel):
     most_popular_temp_range_id: int | None = None
     cut_order: int
     insertion_instruction: str | None = None
-    temperature_ranges: List[TemperatureRange]
+    temperature_ranges: list[TemperatureRange]
 
 
-json_data_meats = json.load(
-    (Path(__file__).parent / "meats.json").open("r", encoding="utf-8")
-)
+json_data_meats = json.loads((Path(__file__).parent / "meats.json").read_text(encoding="utf-8"))
 
 cuts: dict[int, Cut] = {}
 presets: dict[int, TemperatureRange] = {}
@@ -205,8 +204,15 @@ class Cook(BaseModel):
     feedback: int | None = None
     raw: Raw
 
-    def as_str(self):
-        return f"Cook(updated_at={self.updatedAt.strftime('%Y-%m-%d %H:%M')},started_at={self.startedAt.strftime('%Y-%m-%d %H:%M')},\n     cut={self.raw.setup.cut.name_long},preset={self.raw.setup.preset.name},duration={self.duration},peak={temp(self.raw.peak):.1f}°C,target={temp(self.raw.setup.targetInternalTemperature):.1f}°C)"
+    def as_str(self) -> str:
+        """Two-line summary of the cook, used as the title of ``plot``."""
+        return (
+            f"Cook(updated_at={self.updatedAt:%Y-%m-%d %H:%M},"
+            f"started_at={self.startedAt:%Y-%m-%d %H:%M},\n"
+            f"     cut={self.raw.setup.cut.name_long},preset={self.raw.setup.preset.name},"
+            f"duration={self.duration},peak={temp(self.raw.peak):.1f}°C,"
+            f"target={temp(self.raw.setup.targetInternalTemperature):.1f}°C)"
+        )
 
     @computed_field
     @property
@@ -226,10 +232,12 @@ class Cook(BaseModel):
             periods=len(self.raw.history.values),
             freq=f"{self.raw.history.interval}s",
         )
-        return temp(
-            DataFrame.from_records(
-                [c.model_dump() for c in self.raw.history.values], index=ix
-            )
+        return DataFrame.from_records(
+            [
+                {"ambient": temp(c.ambient), "internal": temp(c.internal)}
+                for c in self.raw.history.values
+            ],
+            index=ix,
         )
 
     def plot(self):
@@ -237,10 +245,8 @@ class Cook(BaseModel):
 
         df = self.history_df()
 
-        f, ax = plt.subplots(figsize=(8, 6))
+        _, ax = plt.subplots(figsize=(8, 6))
         df.plot(grid=True, ax=ax)
-        ax.axhline(
-            temp(self.raw.setup.targetInternalTemperature), color="black", lw=1, ls="--"
-        )
+        ax.axhline(temp(self.raw.setup.targetInternalTemperature), color="black", lw=1, ls="--")
         plt.title(self.as_str())
         plt.show()

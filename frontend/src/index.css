@@ -1,0 +1,387 @@
+:root {
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --border: #e3e3e8;
+  --panel: #f6f6f8;
+  --accent: #2f6fde;
+  --air: #8fbde6;
+  --core: #f08a3c;
+  --forecast: #d62728;
+  --actual: #2a9d4b;
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: var(--text);
+  background: #fff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 100vh;
+}
+
+aside {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+  overflow-y: auto;
+  max-height: 100vh;
+  position: sticky;
+  top: 0;
+}
+
+h1 {
+  font-size: 17px;
+  margin: 0 4px 12px;
+}
+
+h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.cooks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cooks button:hover {
+  background: #e9e9ee;
+}
+
+.cooks button.selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+.cooks .when {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+main {
+  padding: 16px 24px;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px 10px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+legend {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 0 4px;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+input[type='number'] {
+  width: 64px;
+}
+
+input[type='number'],
+input[type='time'] {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.metrics {
+  display: flex;
+  gap: 12px;
+  margin: 14px 0 6px;
+}
+
+.metrics > div {
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+}
+
+.metrics span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.metrics strong {
+  font-size: 22px;
+}
+
+.metrics em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.chart {
+  position: relative;
+  user-select: none;
+}
+
+.chart svg {
+  display: block;
+}
+
+.grid {
+  stroke: #ececf0;
+}
+
+.tick {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.label {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.marker.forecast line {
+  stroke: var(--forecast);
+}
+
+.marker.actual line {
+  stroke: var(--actual);
+}
+
+.line {
+  fill: none;
+  stroke-width: 1.6;
+}
+
+.line.air {
+  stroke: var(--air);
+}
+
+.line.core {
+  stroke: var(--core);
+}
+
+.line.fit {
+  stroke: #a64d0f;
+  stroke-dasharray: 2 3;
+}
+
+.line.air-forecast {
+  stroke: #2b6cb0;
+  stroke-dasharray: 6 4;
+}
+
+.line.core-forecast {
+  stroke: var(--forecast);
+  stroke-width: 2.6;
+}
+
+.target {
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.sim-from {
+  stroke: #888;
+  stroke-width: 1;
+}
+
+.hover {
+  stroke: #bbb;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.handle {
+  fill: #fff;
+  stroke: #2b6cb0;
+  stroke-width: 2.5;
+  cursor: grab;
+}
+
+.handle:hover {
+  fill: #2b6cb0;
+}
+
+.tooltip {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  width: 230px;
+}
+
+.schedule {
+  margin-top: 12px;
+}
+
+.schedule p,
+.params {
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+
+.band {
+  fill: var(--forecast);
+  opacity: 0.15;
+}
+
+.param-table {
+  margin-top: 16px;
+}
+
+.param-table table {
+  border-collapse: collapse;
+  margin-bottom: 6px;
+}
+
+.param-table th,
+.param-table td {
+  text-align: left;
+  padding: 4px 16px 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.param-table th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.param-table td[title] {
+  cursor: help;
+}
+
+.interval {
+  color: var(--muted);
+}
+
+.tag {
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 12px;
+  cursor: help;
+}
+
+.tag.readings {
+  background: #dcf2e3;
+  color: #1d6b37;
+}
+
+.tag.mixed {
+  background: #fdf1d6;
+  color: #8a5a00;
+}
+
+.tag.prior {
+  background: #eceef1;
+  color: #555;
+}
+
+.schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.schedule-row button {
+  font: inherit;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 5px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.error {
+  background: #fdecea;
+  color: #8a1c13;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+aside button.plan,
+.cooks button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+aside button.plan {
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+
+aside button.plan.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.cooks-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 18px 10px 6px;
+}
+
+button.link {
+  font: inherit;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+}
+
+input[type='datetime-local'] {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
